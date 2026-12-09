@@ -187,6 +187,25 @@ export function createSupabaseStore(config) {
       if (!data) throw notFound("That unit could not be found.");
       return { id: data.id, name: data.name, abbreviation: data.abbreviation, active: data.active };
     },
+    async listPartners() {
+      return must(await db.from("partners").select("*")).map((row) => ({
+        id: row.id,
+        name: row.name,
+        active: row.active,
+        createdAt: row.created_at,
+      }));
+    },
+    async insertPartner(partner) {
+      const data = must(await db.from("partners").insert({ name: partner.name, active: true }).select("*").single());
+      return { id: data.id, name: data.name, active: data.active };
+    },
+    async updatePartner(id, patch) {
+      const data = must(
+        await db.from("partners").update({ name: patch.name, active: patch.active }).eq("id", id).select("*").maybeSingle(),
+      );
+      if (!data) throw notFound("That supplier or store could not be found.");
+      return { id: data.id, name: data.name, active: data.active };
+    },
     async getSettings() {
       const data = must(await db.from("settings").select("*").eq("id", "default").single());
       return {

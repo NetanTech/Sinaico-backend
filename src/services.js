@@ -449,6 +449,14 @@ export function createServices(store, config) {
       const filter = query.status || "All";
       const category = query.category || "";
       const includeArchived = query.archived === "1" || query.archived === "true";
+      const needsOutbound = filter === "Outbound" || filter === "Expiring";
+      const outboundIds = needsOutbound
+        ? new Set(
+            (await store.listStockUpdates())
+              .filter((update) => update.type === "removed")
+              .map((update) => update.productId),
+          )
+        : null;
       const presented = [];
       for (const product of products) {
         if (!includeArchived && product.status === "archived") continue;
@@ -461,7 +469,7 @@ export function createServices(store, config) {
         if (filter === "Low stock" && !row.statuses.includes("Low stock")) continue;
         if (filter === "Out of stock" && !row.statuses.includes("Out of stock")) continue;
         if (filter === "Negative" && !row.negative) continue;
-        if (filter === "Expiring" && !row.statuses.includes("Expiring")) continue;
+        if (needsOutbound && !outboundIds.has(product.id)) continue;
         if (filter === "Expired" && !row.statuses.includes("Expired")) continue;
         if (filter === "Unassigned" && !row.statuses.includes("Unassigned")) continue;
         presented.push(row);
@@ -981,6 +989,12 @@ export function createServices(store, config) {
         store.listUsers(),
         store.listProducts(),
       ]);
+      let partners = [];
+      try {
+        partners = await store.listPartners();
+      } catch (error) {
+        console.error("Could not load partners. Run migration_partners.sql if the table is missing.", error);
+      }
       return {
         defaultMinStock: settings.defaultMinStock,
         expiryWindowDays: settings.expiryWindowDays,
@@ -998,6 +1012,12 @@ export function createServices(store, config) {
           active: unit.active,
           productCount: products.filter((product) => product.unitId === unit.id && product.status !== "archived").length,
         })),
+        partners: partners.map((partner) => ({
+          id: partner.id,
+          name: partner.name,
+          active: partner.active,
+          productCount: 0,
+        })),
         recipients: recipients.map((recipient) => ({
           alertType: recipient.alertType,
           role: recipient.role || null,
@@ -1005,6 +1025,19 @@ export function createServices(store, config) {
           userName: users.find((user) => user.id === recipient.userId)?.name || null,
         })),
       };
+    },
+
+    async listPartners() {
+      try {
+        const partners = await store.listPartners();
+        return partners
+          .filter((partner) => partner.active !== false)
+          .map((partner) => ({ id: partner.id, name: partner.name }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+      } catch (error) {
+        console.error("Could not load partners. Run migration_partners.sql if the table is missing.", error);
+        return [];
+      }
     },
 
     async updateSettings(actor, input) {
@@ -1168,6 +1201,61 @@ export function createServices(store, config) {
           subject: updated.name,
           reason: "",
           oldValue: { name: current.name, abbreviation: current.abbreviation },
+          newValue: patch,
+        }),
+      });
+      return updated;
+    },
+
+    async createPartner(actor, name) {
+      const clean = String(name || "").trim();
+      if (!clean) throw badRequest("Enter a supplier or store name.");
+      const partners = await store.listPartners();
+      if (partners.some((partner) => partner.name.toLowerCase() === clean.toLowerCase())) {
+        throw conflict("That supplier or store already exists.");
+      }
+      const partner = await store.insertPartner({ name: clean });
+      await store.commit({
+        productId: null,
+        logOnly: true,
+        log: await logChange(actor, {
+          action: "Supplier or store created",
+          entityType: "partner",
+          entityId: partner.id,
+          subject: clean,
+          reason: "",
+          oldValue: null,
+          newValue: { name: clean },
+        }),
+      });
+      return partner;
+    },
+
+    async updatePartner(actor, id, input) {
+      const partners = await store.listPartners();
+      const current = partners.find((partner) => partner.id === id);
+      if (!current) throw notFound("That supplier or store could not be found.");
+      const patch = {};
+      if (input.name != null) patch.name = String(input.name).trim();
+      if (input.active != null) patch.active = Boolean(input.active);
+      if (patch.name === "") throw badRequest("Enter a supplier or store name.");
+      if (
+        patch.name &&
+        partners.some((partner) => partner.id !== id && partner.name.toLowerCase() === patch.name.toLowerCase())
+      ) {
+        throw conflict("That supplier or store already exists.");
+      }
+      const updated = await store.updatePartner(id, patch);
+      await store.commit({
+        productId: null,
+        logOnly: true,
+        log: await logChange(actor, {
+          action: "Supplier or store updated",
+          entityType: "partner",
+          entityId: id,
+          subject: updated.name,
+          reason: "",
+          oldValue: { name: current.name, active: current.active },
           newValue: patch,
         }),
       });

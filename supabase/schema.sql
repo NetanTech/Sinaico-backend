@@ -42,9 +42,16 @@ create table if not exists units (
   created_at timestamptz not null default now()
 );
 
+create table if not exists partners (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists settings (
   id text primary key,
-  default_min_stock numeric not null default 25,
+  default_min_stock numeric not null default 50,
   expiry_window_days integer not null default 60,
   exclude_expired boolean not null default true
 );
@@ -163,6 +170,7 @@ alter table users enable row level security;
 alter table tokens enable row level security;
 alter table categories enable row level security;
 alter table units enable row level security;
+alter table partners enable row level security;
 alter table settings enable row level security;
 alter table recipients enable row level security;
 alter table products enable row level security;
@@ -173,7 +181,7 @@ alter table suppressions enable row level security;
 alter table change_log enable row level security;
 
 insert into settings (id, default_min_stock, expiry_window_days, exclude_expired)
-values ('default', 25, 60, true)
+values ('default', 50, 60, true)
 on conflict (id) do nothing;
 
 insert into categories (name)
@@ -189,3 +197,21 @@ select name, abbreviation from (values
   ('Boxes', 'box')
 ) as seed(name, abbreviation)
 where not exists (select 1 from units existing where lower(existing.name) = lower(seed.name));
+
+insert into partners (name)
+select name from (values
+  ('Jendol Superstores'),
+  ('Prince Mega Stores'),
+  ('Roban Stores'),
+  ('Trade fair'),
+  ('Metpharmacy'),
+  ('Medplus'),
+  ('CJplus Awka'),
+  ('Blenco'),
+  ('Vanylla Stores'),
+  ('Elizabeth store'),
+  ('Anaka store'),
+  ('Showroom'),
+  ('Other Stores')
+) as seed(name)
+where not exists (select 1 from partners existing where lower(existing.name) = lower(seed.name));

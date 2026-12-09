@@ -165,6 +165,15 @@ export function createApp(services, config) {
   app.patch("/api/v1/settings/units/:id", auth, requirePermission("changeSettings"), asyncRoute(async (req, res) => {
     res.json({ data: await services.updateUnit(req.user, req.params.id, req.body || {}) });
   }));
+  app.get("/api/v1/settings/partners", auth, requirePermission("recordStock"), asyncRoute(async (req, res) => {
+    res.json({ data: await services.listPartners() });
+  }));
+  app.post("/api/v1/settings/partners", auth, requirePermission("changeSettings"), asyncRoute(async (req, res) => {
+    res.status(201).json({ data: await services.createPartner(req.user, req.body?.name) });
+  }));
+  app.patch("/api/v1/settings/partners/:id", auth, requirePermission("changeSettings"), asyncRoute(async (req, res) => {
+    res.json({ data: await services.updatePartner(req.user, req.params.id, req.body || {}) });
+  }));
 
   app.use((req, res) => {
     res.status(404).json({ error: { message: "That address is not part of this API." } });

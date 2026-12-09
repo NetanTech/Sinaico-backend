@@ -23,6 +23,7 @@ grant select, insert, update, delete on
   public.tokens,
   public.categories,
   public.units,
+  public.partners,
   public.settings,
   public.recipients,
   public.products,

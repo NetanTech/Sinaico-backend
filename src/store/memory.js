@@ -9,6 +9,21 @@ const DEFAULT_UNITS = [
   ["Bottles", "btl"],
   ["Boxes", "box"],
 ];
+const DEFAULT_PARTNERS = [
+  "Jendol Superstores",
+  "Prince Mega Stores",
+  "Roban Stores",
+  "Trade fair",
+  "Metpharmacy",
+  "Medplus",
+  "CJplus Awka",
+  "Blenco",
+  "Vanylla Stores",
+  "Elizabeth store",
+  "Anaka store",
+  "Showroom",
+  "Other Stores",
+];
 
 function clone(value) {
   return structuredClone(value);
@@ -20,6 +35,7 @@ export function createMemoryStore() {
     tokens: [],
     categories: [],
     units: [],
+    partners: [],
     products: [],
     batches: [],
     stockUpdates: [],
@@ -29,7 +45,7 @@ export function createMemoryStore() {
     recipients: [],
     settings: {
       id: "default",
-      defaultMinStock: 25,
+      defaultMinStock: 50,
       expiryWindowDays: 60,
       excludeExpiredFromAvailable: true,
     },
@@ -40,6 +56,9 @@ export function createMemoryStore() {
   }
   for (const [name, abbreviation] of DEFAULT_UNITS) {
     db.units.push({ id: randomUUID(), name, abbreviation, active: true, createdAt: new Date().toISOString() });
+  }
+  for (const name of DEFAULT_PARTNERS) {
+    db.partners.push({ id: randomUUID(), name, active: true, createdAt: new Date().toISOString() });
   }
 
   const find = (list, id) => list.find((item) => item.id === id);
@@ -108,6 +127,20 @@ export function createMemoryStore() {
     async updateUnit(id, patch) {
       const row = find(db.units, id);
       if (!row) throw notFound("That unit could not be found.");
+      Object.assign(row, patch);
+      return clone(row);
+    },
+    async listPartners() {
+      return clone(db.partners);
+    },
+    async insertPartner(partner) {
+      const row = { id: randomUUID(), active: true, createdAt: new Date().toISOString(), ...partner };
+      db.partners.push(row);
+      return clone(row);
+    },
+    async updatePartner(id, patch) {
+      const row = find(db.partners, id);
+      if (!row) throw notFound("That supplier or store could not be found.");
       Object.assign(row, patch);
       return clone(row);
     },
